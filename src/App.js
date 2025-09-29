@@ -1,12 +1,9 @@
-// src/App.js
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useContext } from "react";
+import { ThemeContext } from "./theme/ThemeContext";
+
 import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
 import EmployeeForm from "./components/EmployeeForm";
 import EmployeeList from "./components/EmployeeList";
-import EditEmployeeForm from "./components/EditEmployeeForm";
-
-const LS_KEY = "rj_employees_v1";
-const genId = () => crypto.randomUUID?.() || String(Date.now() + Math.random());
 
 function Home() {
   return (
@@ -27,87 +24,75 @@ function About() {
 }
 
 export default function App() {
-  // Lazy init: read LS once
-  const [employees, setEmployees] = useState(() => {
-    try {
-      const raw = localStorage.getItem(LS_KEY);
-      const parsed = raw ? JSON.parse(raw) : [];
-      // Back-compat: add ids if missing
-      if (Array.isArray(parsed)) {
-        return parsed.map((e) => (e.id ? e : { ...e, id: genId() }));
-      }
-      return [];
-    } catch {
-      return [];
-    }
-  });
+    const { theme, toggle } = useContext(ThemeContext);
 
-  // Persist on change
+  // keep body dataset in sync so CSS can read it
   useEffect(() => {
-    localStorage.setItem(LS_KEY, JSON.stringify(employees));
+    document.body.dataset.theme = theme;
+  }, [theme]);
+
+  const [employees, setEmployees] = useState([]);
+
+  useEffect(() => {
+    const saved = localStorage.getItem("employees");
+    if (saved) {
+      try { setEmployees(JSON.parse(saved)); } catch {}
+    }
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem("employees", JSON.stringify(employees));
   }, [employees]);
 
-  // ADD (from /employees/new)
   const handleAddEmployee = (emp) => {
-    if (!emp?.name || !emp?.email || !emp?.title || !emp?.department) return;
-    setEmployees((prev) => [...prev, { ...emp, id: genId() }]);
+    setEmployees((list) => [...list, { ...emp, id: Date.now() }]);
   };
 
-  // UPDATE (from /employees/edit/:id)
-  const handleUpdateEmployee = (updated) => {
-    setEmployees((prev) => prev.map((e) => (e.id === updated.id ? updated : e)));
-  };
-
-  // DELETE (from list)
   const handleDeleteEmployee = (id) => {
-    setEmployees((prev) => prev.filter((e) => e.id !== id));
+    setEmployees((list) => list.filter((e) => e.id !== id));
   };
 
   return (
     <BrowserRouter>
       <header style={{ padding: 16, borderBottom: "1px solid #eee" }}>
-        <nav style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
-          <Link to="/">Home</Link>
-          <Link to="/about">About</Link>
-          <Link to="/employees/new">Add Employee</Link>
-          <Link to="/employees">Employees</Link>
-        </nav>
+        <nav style={{ display: "flex", gap: 16, alignItems: "center" }}>
+  <Link to="/">Home</Link>
+  <Link to="/about">About</Link>
+  <Link to="/employees/new">Add Employee</Link>
+  <Link to="/employees">Employees</Link>
+
+  {/* Little spacer */}
+  <div style={{ width: 12 }} />
+
+  <button
+    onClick={toggle}
+    aria-label="Toggle dark mode"
+    style={{
+      border: "1px solid rgba(0,0,0,0.08)",
+      background: "transparent",
+      padding: "6px 10px",
+      borderRadius: 8,
+      cursor: "pointer",
+    }}
+  >
+    {theme === "light" ? "🌙 Dark" : "☀️ Light"}
+  </button>
+</nav>
+
       </header>
 
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/about" element={<About />} />
-
-        <Route
-          path="/employees"
-          element={
-            <EmployeeList
-              employees={employees}
-              onDelete={handleDeleteEmployee}
-            />
-          }
-        />
-
         <Route
           path="/employees/new"
           element={<EmployeeForm onAdd={handleAddEmployee} />}
         />
-
         <Route
-          path="/employees/edit/:id"
-          element={
-            <EditEmployeeForm
-              employees={employees}
-              onUpdate={handleUpdateEmployee}
-            />
-          }
+          path="/employees"
+          element={<EmployeeList employees={employees} onDelete={handleDeleteEmployee} />}
         />
       </Routes>
     </BrowserRouter>
   );
 }
-
-
-
-
-
